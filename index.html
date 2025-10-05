@@ -1,0 +1,1521 @@
+<!DOCTYPE html> 
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Programa Londrina Recicla - Contatos, Mapa e Supabase</title>
+    <meta name="description" content="Contatos das cooperativas de reciclagem de Londrina e mapa interativo de empresas ambientais para coleta seletiva, com dados em tempo real via Supabase.">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    
+    <!-- NOVOS SCRIPTS: Leaflet JS e Supabase JS -->
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+    <style>
+        /* Estilos Globais e de Layout */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+            line-height: 1.6;
+            background-color: hsl(158, 44%, 97%);
+            color: hsl(158, 84%, 12%);
+            min-height: 100vh;
+        }
+        /* Correção para rolagem: Ajuste o scroll-padding para barras fixas */
+        :target {
+            scroll-padding-top: 10rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+        .header {
+            background: linear-gradient(135deg, hsl(158, 57%, 36%), hsl(158, 47%, 45%));
+            color: hsl(0, 0%, 98%);
+            padding: 4rem 1rem;
+            text-align: center;
+        }
+        .header-content {
+            max-width: 1024px;
+            margin: 0 auto;
+        }
+        .header-title-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 0;
+        }
+        .header-subtitle {
+            font-size: 1.125rem;
+            opacity: 0.95;
+            margin-bottom: 2rem;
+            line-height: 1.8;
+        }
+        .justified-text {
+            text-align: justify;
+        }
+        .main {
+            padding: 4rem 1rem;
+        }
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .info-section {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        .info-title {
+            font-size: 1.875rem;
+            font-weight: bold;
+            color: hsl(158, 57%, 36%);
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+        /* Grid para cooperativas */
+        .cooperatives-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            margin-bottom: 4rem;
+        }
+        @media (min-width: 768px) {
+            .cooperatives-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (min-width: 1024px) {
+            .cooperatives-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        /* Estilos de Card de Cooperativa */
+        .cooperative-card {
+            background: linear-gradient(145deg, hsl(0, 0%, 100%), hsl(158, 25%, 96%));
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 20px -2px hsla(158, 57%, 36%, 0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid hsl(158, 25%, 85%);
+        }
+        .cooperative-card:hover {
+            box-shadow: 0 8px 30px -4px hsla(158, 57%, 36%, 0.15);
+            transform: translateY(-2px);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .card-icon {
+            width: 2rem;
+            height: 2rem;
+            color: hsl(158, 57%, 36%);
+        }
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: hsl(158, 84%, 12%);
+        }
+        .card-content {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .card-info {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .card-info-text {
+            font-size: 0.875rem;
+            color: hsl(158, 15%, 45%);
+            line-height: 1.5;
+            flex-grow: 1;
+        }
+        .card-info-link {
+            color: hsl(158, 57%, 36%);
+            text-decoration: none;
+        }
+        .copy-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.3rem;
+            border: 1px solid hsl(158, 25%, 85%);
+            background-color: transparent;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        .copy-button:hover {
+            background-color: hsl(158, 57%, 36%);
+        }
+        .copy-button:hover .copy-icon {
+            color: white;
+        }
+        .copy-icon {
+            width: 1rem;
+            height: 1rem;
+            color: hsl(158, 57%, 36%);
+            transition: color 0.2s ease-in-out;
+        }
+        
+        /* --- BARRA SUPERIOR (Leaf + Londrina Recicla) --- */
+        #top-bar {
+            position: sticky;
+            top: 0;
+            z-index: 1001; 
+            width: 100%;
+            background-color: hsl(0, 0%, 100%);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08); 
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .top-bar-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 0.5rem;
+        }
+
+        .top-bar-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: hsl(158, 84%, 12%);
+            text-decoration: none; 
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .leaf-icon {
+            width: 1.5rem;
+            height: 1.5rem;
+            color: hsl(158, 57%, 36%); 
+            fill: hsl(158, 57%, 36%);
+        }
+
+        /* --- Estilos da Barra de Navegação Fixa (Sticky) --- */
+        #main-nav {
+            position: sticky;
+            top: 50px; 
+            z-index: 1000; 
+            width: 100%;
+            background-color: hsl(0, 0%, 98%); 
+            box-shadow: 0 4px 8px -2px hsla(158, 57%, 36%, 0.2);
+            padding: 0.5rem 0; 
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 0.5rem;
+            display: flex;
+            justify-content: space-around; 
+            gap: 0.5rem;
+            flex-wrap: wrap; 
+        }
+
+        .nav-button {
+            flex: 1 1 200px; 
+            max-width: 25%; 
+            display: flex;
+            align-items: center;
+            justify-content: center; 
+            text-align: center;
+            padding: 0.75rem 0.5rem;
+            border-radius: 0.5rem;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: hsl(158, 84%, 12%); 
+            background-color: transparent;
+            border: 2px solid hsl(158, 25%, 85%);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .nav-button:hover {
+            background-color: hsl(158, 57%, 90%);
+            border-color: hsl(158, 57%, 36%);
+            color: hsl(158, 57%, 36%);
+        }
+
+        .nav-button:active {
+            transform: scale(0.98);
+        }
+
+        .nav-icon, .nav-icon-img {
+            margin-right: 0.5rem;
+            width: 1.25rem;
+            height: 1.25rem;
+            color: hsl(158, 57%, 36%);
+            flex-shrink: 0; 
+        }
+
+        .nav-icon-img {
+            object-fit: contain;
+            border-radius: 4px;
+        }
+        
+        /* Responsividade da Nav Bar */
+        @media (max-width: 768px) {
+            .top-bar-logo {
+                font-size: 1.1rem;
+            }
+            .leaf-icon {
+                width: 1.25rem;
+                height: 1.25rem;
+            }
+            .nav-container {
+                flex-direction: column; 
+                padding: 0 1rem;
+            }
+            .nav-button {
+                width: 100%;
+                max-width: 100%;
+                font-size: 1rem;
+                padding: 0.75rem 1rem;
+            }
+            .nav-text {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+        
+        /* --- ESTILOS DO MAPA E SUPABASE (MESCLADOS) --- */
+        
+        /* Wrapper para centralizar e dar estilo de card ao mapa */
+        .map-card-wrapper {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 16px;
+            background: white;
+            border-radius: 12px;
+            border: 1px solid hsl(158 25% 85%);
+            box-shadow: 0 6px 24px -8px rgba(12,109,82,.18);
+        }
+
+        /* Título e Botão (Área restrita) */
+        .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+        .top h3{margin:0;font-weight:800;color:hsl(158 57% 26%)}
+        
+        /* Estilo do botão principal (Área Restrita) */
+        .btn{height:36px;border-radius:999px;border:1px solid hsl(158 25% 82%);
+             background:hsl(158 57% 36%);color:#fff;padding:0 18px;font-weight:600;cursor:pointer;
+             transition:background 0.2s, transform 0.2s;}
+        .btn:hover{background:hsl(158 57% 26%); transform:translateY(-1px);}
+
+        /* Estilo dos inputs e selects do formulário de cadastro de ponto */
+        .formView-input, #formView select, #formView textarea {
+            width:100%;height:38px;border-radius:10px;border:1px solid hsl(158 25% 82%);
+            padding:0 10px;background:#fff;box-sizing:border-box; margin-top: 6px;
+        }
+        #formView textarea{height:80px;padding:8px 10px;resize:vertical}
+        #formView input:focus, #formView select:focus, #formView textarea:focus {
+            outline: none;
+            border-color: hsl(158, 57%, 36%);
+            box-shadow: 0 0 0 3px hsla(158, 57%, 36%, 0.3);
+        }
+        
+        /* Estilo do mapa */
+        #map{
+            height:480px;
+            border-radius:12px;
+            border:1px solid hsl(158 25% 85%);
+            overflow:hidden;
+            margin-top:10px;
+        }
+        
+        /* Mensagens de status */
+        .msg{margin-top:8px;font-size:.9rem}
+        .ok{color:#1b5e20;font-weight:600;}.err{color:#b00020;font-weight:600;}
+        .hidden{display:none}
+        
+        /* Estilo da área de formulário (Login/Cadastro de Ponto) */
+        #formView{
+            margin-top:20px;
+            background:#f7fcfa;
+            border:1px solid hsl(158 25% 82%);
+            padding:15px;
+            border-radius:10px;
+        }
+        
+        /* ESTILOS DOS FILTROS */
+        .lr-filtros{
+            display:grid;
+            gap:10px;
+            grid-template-columns:repeat(2,1fr);
+            margin-bottom:12px; 
+            margin-top: 20px;
+        }
+        @media (min-width:700px){
+            .lr-filtros{grid-template-columns:repeat(4,1fr)}
+        }
+        
+        .lr-btn{
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            gap:8px;height:40px;
+            border-radius:999px;
+            border:1px solid hsl(158 25% 82%); 
+            background:#fff; 
+            color:hsl(158 84% 12%); 
+            font-weight:600; 
+            cursor:pointer;
+            transition:all 0.2s ease-in-out; 
+            padding: 0 10px; 
+            font-size: 0.85rem;
+        }
+        .lr-btn:hover{
+            box-shadow:0 6px 18px -8px rgba(12,109,82,.25); 
+            transform:translateY(-1px);
+        }
+        .lr-btn.active{
+            background:hsl(158 57% 36%); 
+            color:#fff; 
+            border-color:hsl(158 57% 36%); 
+            box-shadow:0 4px 12px -4px rgba(12,109,82,.4);
+        }
+        .lr-btn i,.lr-btn svg{width:18px;height:18px}
+        
+        /* Marcador personalizado (gota) */
+        .custom-marker-icon{
+            position:relative;
+            width:42px !important;
+            height:42px !important;
+            /* Âncora ajustada */
+            transform:translate(-21px,-42px);
+        }
+        .marker-pin{
+            width:32px;height:32px;
+            border-radius:50% 50% 50% 0;
+            transform:rotate(-45deg);
+            position:absolute;left:5px;top:5px;
+            border:2px solid #fff;
+            box-shadow:0 2px 6px rgba(0,0,0,.25)
+        }
+        .marker-icon-container{
+            position:absolute;inset:0;
+            display:flex;align-items:center;justify-content:center;
+            transform:rotate(45deg)
+        }
+        .marker-icon-container i{
+            color:#fff;
+            width:20px;height:20px;
+            /* Rotação opcional para ícones que parecem desalinhados */
+            transform: rotate(-45deg); 
+        }
+        .marker-icon-container .pev-text{
+            font-size:13px;
+            font-weight:800;
+            color:#fff;
+            transform: rotate(-45deg);
+        }
+        
+        /* Ajuste para mobile */
+        @media (max-width: 600px) {
+            .map-card-wrapper {margin: 10px; padding: 10px;}
+            #map {height: 300px;}
+            .top {flex-direction: column; align-items: flex-start;}
+            #toggleBtn {margin-top: 8px; width: 100%;}
+            .lr-btn {font-size: 0.75rem; padding: 0 5px;}
+        }
+        /* --- FIM ESTILOS DO MAPA E SUPABASE (MESCLADOS) --- */
+        
+        
+        /* Estilos de PowerBI iframe */
+        .iframe-wrapper {
+            max-width: 1000px;
+            margin: 0 auto;
+            overflow: hidden; 
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 20px -2px hsla(158, 57%, 36%, 0.1);
+            margin-bottom: 2rem;
+        }
+        .iframe-wrapper iframe {
+            display: block;
+            width: 100%;
+            height: 500px; 
+        }
+        
+        /* Estilos do Formulário */
+        .form-card {
+            max-width: 600px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background: hsl(0, 0%, 100%);
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 20px -2px hsla(158, 57%, 36%, 0.1);
+            border: 1px solid hsl(158, 25%, 85%);
+            text-align: left;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: hsl(158, 84%, 12%);
+            font-size: 0.95rem;
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid hsl(158, 25%, 85%);
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            background-color: hsl(0, 0%, 98%);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        
+        .form-input[readonly] {
+            background-color: hsl(158, 25%, 94%); 
+            color: hsl(158, 15%, 45%);
+            cursor: default;
+        }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: hsl(158, 57%, 36%);
+            box-shadow: 0 0 0 3px hsla(158, 57%, 36%, 0.3);
+        }
+
+        .form-submit-button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: hsl(158, 57%, 36%);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        .form-submit-button:hover:not(:disabled) {
+            background-color: hsl(158, 57%, 26%);
+        }
+        
+        .form-submit-button:disabled {
+            background-color: hsl(158, 15%, 70%);
+            cursor: not-allowed;
+        }
+
+        .form-submit-button:active {
+            transform: scale(0.99);
+        }
+
+        .form-message {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            font-weight: 600;
+            display: none;
+        }
+
+        .form-message.success {
+            background-color: hsl(120, 40%, 90%);
+            color: hsl(120, 40%, 30%);
+            border: 1px solid hsl(120, 40%, 80%);
+        }
+
+        .form-message.error {
+            background-color: hsl(0, 70%, 90%);
+            color: hsl(0, 70%, 40%);
+            border: 1px solid hsl(0, 70%, 80%);
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid white;
+            width: 18px;
+            height: 18px;
+            animation: spin 1s linear infinite;
+            margin-left: 0.5rem;
+            display: inline-block;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes girar {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .icone-giratorio {
+            animation: girar 6s linear infinite;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            .filter-button {
+                font-size: 0.75rem;
+                padding: 0.4rem 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- NOVO: BARRA SUPERIOR FIXA (LONDRINA RECICLA) -->
+    <nav id="top-bar">
+        <div class="top-bar-content">
+            <a href="#" class="top-bar-logo">
+                <i data-lucide="leaf" class="leaf-icon"></i>
+                LONDRINA RECICLA
+            </a>
+        </div>
+    </nav>
+    <!-- FIM DA BARRA SUPERIOR -->
+
+    
+    <!-- BARRA DE NAVEGAÇÃO FIXA (STICKY NAV BAR) -->
+    <nav id="main-nav">
+        <div class="nav-container">
+            <a href="#dados" class="nav-button">
+                <!-- Por favor, substitua a string Base64 abaixo pela imagem real do seu programa -->
+                <img src="data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAVUlEQVR42mNkIAAEAAIwAGHAAAAABQAAAAAASUVORK5CYII=" 
+                    class="nav-icon-img" 
+                    alt="Dados" 
+                    title="Gráfico de Dados" />
+                <span class="nav-text">Dados Reciclagem</span>
+            </a>
+            <a href="#mapa" class="nav-button">
+                <i data-lucide="map-pin" class="nav-icon"></i>
+                <span class="nav-text">Pontos de Descarte</span>
+            </a>
+            <a href="#contatos" class="nav-button">
+                <i data-lucide="users" class="nav-icon"></i>
+                <span class="nav-text">Contatos Cooperativas</span>
+            </a>
+            <a href="#formulario" class="nav-button">
+                <i data-lucide="send" class="nav-icon"></i>
+                <span class="nav-text">Solicitação Coleta</span>
+            </a>
+        </div>
+    </nav>
+    <!-- FIM DA BARRA DE NAVEGAÇÃO -->
+
+    <header class="header">
+        <div class="header-content">
+            <div class="header-title-wrapper">
+                <i class="icone-giratorio" data-lucide="recycle" style="width: 4rem; height: 4rem;"></i>
+                </div>
+                <h1>Programa Londrina Recicla</h1>
+            </div>
+            <p class="header-subtitle justified-text">
+                O “Programa Londrina Recicla” foi instituído por meio do Decreto Municipal nº 829/2009 que passou a estimular a formação de cooperativas de trabalho, a qualificação e aprimoramento das práticas já existentes, assim como a humanização do trabalho realizado pelos catadores.
+                A partir de março de 2010, a CMTU-LD formalizou o primeiro contrato de prestação de serviços de coleta seletiva com a COOPER REGIÃO. A contratação foi realizada por meio de dispensa de licitação, conforme estabelece a Lei Federal de Licitação nº 8.666/1989, em seu Artigo nº 24, inciso XXVII. E assim sucessivamente formaram outras cooperativas de catadores que também foram contratadas e desde 2015 são sete cooperativas que atuam na coleta seletiva de Londrina.
+            </p>
+            <p class="header-subtitle justified-text">
+                Por meio do contrato as cooperativas recebem pela prestação do serviço de coleta; subsídios para apoio administrativos e técnicos, para compra de uniformes e Equipamentos de Proteção Individual (EPI); repasse para o recolhimento do INSS, INSALUBRIDADE e repasse para pagamento de locação dos barracões de armazenamento e triagem dos materiais recicláveis recolhidos. A coleta seletiva no sistema porta a porta é realizada uma vez por semana em cada setor.
+            </p>
+            <p class="header-subtitle justified-text">
+                Atualmente, a coleta seletiva é realizada em 100% da área urbana, incluindo distritos, patrimônios e vilas rurais, os materiais recicláveis são comercializados diretamente no mercado. Os domicílios da cidade, os serviços são distribuídos para as 7 cooperativas devidamente credenciadas que empregam 262 recicladores, divididos da seguinte forma: Cooper Região, Cooperoeste, Coocepeve, Coopermudança, Ecorecin, Cooper Refum e Coopernorth.
+            </p>
+        </div>
+    </header>
+
+    <main class="main">
+        <!-- Gráfico do Power BI (Dados) - ID ADICIONADA: #dados -->
+        <div class="info-section" id="dados">
+            <h2 class="info-title">Dados da Reciclagem em Londrina-PR</h2>
+            <div class="info-section">
+                <h2 class="info-title">Sobre o Dashboard</h2>
+                <p class="header-subtitle justified-text">
+                    Este painel interativo apresenta os resultados da comercialização de materiais recicláveis 
+                    em Londrina-PR. Nele é possível acompanhar o volume de materiais coletados, o faturamento 
+                    gerado pelas cooperativas, a participação por tipo de material e a evolução em relação à meta 
+                    de comercialização. O objetivo é oferecer transparência, valorizar o trabalho das cooperativas 
+                    e incentivar práticas sustentáveis na cidade.
+                </p>
+            </div>
+            <div class="iframe-wrapper">
+                <iframe title="COMERCIALIZAÇÃO MATERIAIS RECICLÁVEIS - LONDRINA-PR - 2019" width="100%" height="500" src="https://app.powerbi.com/view?r=eyJrIjoiNTI5MTFlNDEtZjJkYi00YmE0LWJhOGUtMTA1Yzg2MThjZGE0IiwidCI6ImQwODAzNDUxLTc5MDAtNDBmMS05Zjk3LWQ2OGE1ODA1NDFmNyJ9&pageName=d231290eaaa985d7ea49" frameborder="0" allowFullScreen="true"></iframe>
+            </div>
+        </div>
+
+        <!-- SEÇÃO DO MAPA (NOVA E INTEGRADA COM SUPABASE) - ID ADICIONADA: #mapa -->
+        <section class="main-container" id="mapa" style="padding: 0 1rem; margin-bottom: 4rem;">
+            <div class="info-section">
+                 <h2 class="info-title" style="margin-bottom: 0;">Pontos de Entrega Voluntária (PEV) e Locais de Descarte Especial</h2>
+            </div>
+            
+            <div class="map-card-wrapper">
+                <div class="top">
+                    <h3 style="color: hsl(158, 57%, 36%); margin: 0;">Mapa Interativo</h3>
+                    <button id="toggleBtn" class="btn">Área restrita</button>
+                </div>
+                
+                <p class="info-description justified-text" style="margin-bottom: 1rem; font-size: 0.95rem;">
+                    Explore os pontos de descarte cadastrados. Clique no mapa para selecionar coordenadas e use a Área Restrita para contribuir com novos pontos (requer autenticação de acesso ao Supabase).
+                </p>
+
+                <div id="map"></div>
+                
+                <!-- FILTROS REINTEGRADOS -->
+                <div class="lr-filtros" id="lr-filtros"></div>
+                <div id="status" class="msg">Carregando pontos...</div>
+
+                <!-- Login + Cadastro (inicialmente ocultos) -->
+                <div id="formView" class="hidden">
+                    <div id="loginView">
+                        <p style="margin-bottom: 0.5rem; color: hsl(158, 84%, 12%); font-weight: 600;">Faça login para cadastrar novos pontos:</p>
+                        <input id="email" type="email" placeholder="E-mail" class="formView-input" />
+                        <input id="password" type="password" placeholder="Senha" class="formView-input"/>
+                        <button id="loginBtn" class="btn" style="margin-top:8px; width:100%">Entrar</button>
+                        <div id="loginMsg" class="msg"></div>
+                    </div>
+
+                    <div id="cadastroView" class="hidden">
+                        <div style="display:flex;justify-content:space-between;align-items:center; margin-bottom: 10px;">
+                            <h4 style="margin: 0; color: hsl(158 57% 36%);">Cadastro de novo ponto</h4>
+                            <button id="logoutBtn" class="btn" style="background:#dc3545;border:none">Sair</button>
+                        </div>
+                        <input id="nome" placeholder="Nome do ponto" class="formView-input" />
+                        <select id="categoria" class="formView-input">
+                            <option value="PEV">PEV</option>
+                            <option value="Lâmpadas">Lâmpadas</option>
+                            <option value="Óleo">Óleo</option>
+                            <option value="Pneus">Pneus</option>
+                            <option value="Medicamentos">Medicamentos/Embalagens</option>
+                            <option value="Reciclagem">Reciclagem Geral</option>
+                        </select>
+                        <input id="link" placeholder="Link (opcional)" class="formView-input"/>
+                        <div style="display:flex;gap:8px;margin-top:6px">
+                            <input id="lat" placeholder="Latitude" class="formView-input"/>
+                            <input id="lng" placeholder="Longitude" class="formView-input"/>
+                        </div>
+                        <textarea id="descricao" placeholder="Descrição" class="formView-input"></textarea>
+                        <button id="saveBtn" class="btn" style="margin-top:8px; width:100%">Salvar ponto</button>
+                        <div id="saveMsg" class="msg"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- FIM DA SEÇÃO DO MAPA -->
+        
+        <!-- SEÇÃO DE CONTATOS - ID ADICIONADA: #contatos -->
+        <div class="main-container" id="contatos">
+            <div class="info-section">
+                <h2 class="info-title">Contatos das Cooperativas</h2>
+                <p class="info-description"></p>
+            </div>
+            <div class="cooperatives-grid">
+                <!-- Card Cooper Região -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Cooper Região</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Zaqueo</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">Rodovia Celso Garcia Cid, 380 - Jd. Sabará, Londrina - PR / R. Saturnino de Brito, 93 - Vila Marízia, Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:diretoria@cooperregiao.com" class="card-info-link">diretoria@cooperregiao.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('diretoria@cooperregiao.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">3321-6992 / 3341-0398 / 99987-0305</span>
+                            <button class="copy-button" onclick="copyToClipboard('3321-6992 / 3341-0398 / 99987-0305', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Card Cooperoeste -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Cooperoeste</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Alex</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">Av. Winston Churchil, 150 - Andes, Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:cooperoestelda@gmail.com" class="card-info-link">cooperoestelda@gmail.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('cooperoestelda@gmail.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">3348-8838 / 984923241</span>
+                            <button class="copy-button" onclick="copyToClipboard('3348-8838 / 984923241', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Card Coopernorth -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Coopernorth</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Eliana</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">R. Gralha Azul, 385, Gleba Lindóia, Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:coopernorth.cooperativa-oficial@hotmail.com" class="card-info-link">coopernorth.cooperativa-oficial@hotmail.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('coopernorth.cooperativa-oficial@hotmail.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">98431-3179</span>
+                            <button class="copy-button" onclick="copyToClipboard('98431-3179', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Card Cooper Refum -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Cooper Refum</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Selma</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">R. Tucanos, 66, Parque das Indústrias Leves, Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:cooperativarefum2014@outlook.com" class="card-info-link">cooperativarefum2014@outlook.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('cooperativarefum2014@outlook.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">3037-6973 / 984886873</span>
+                            <button class="copy-button" onclick="copyToClipboard('3037-6973 / 984886873', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                    <!-- Card Coopermudança -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Coopermudança</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Adriana</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">R. Edson Jerê Vicente, 310 - Parque Industrial Jose Belinati, Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:cooperaambiental.coopermudanca@gmail.com" class="card-info-link">ambiental.coopermudanca@gmail.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('ambiental.coopermudanca@gmail.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">3339-0617 / 99631-2544</span>
+                            <button class="copy-button" onclick="copyToClipboard('3339-0617 / 99631-2544', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Card Ecorecin -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Ecorecin</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Francisco</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">R. Ney José de Oliveira Machado, 145 - Pq. Industrial Buena Vista, Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:ecorecin@gmail.com" class="card-info-link">ecorecin@gmail.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('ecorecin@gmail.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">3326-1205 / 984247738</span>
+                            <button class="copy-button" onclick="copyToClipboard('3326-1205 / 984247738', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Card Coocepeve (Final) -->
+                <div class="cooperative-card">
+                    <div class="card-header">
+                        <i data-lucide="building-2" class="card-icon"></i>
+                        <h3 class="card-title">Coocepeve</h3>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-info">
+                            <i data-lucide="user" class="card-info-icon"></i>
+                            <span class="card-info-text"><strong>Presidente:</strong> Sandra</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="map-pin" class="card-info-icon"></i>
+                            <span class="card-info-text">Av. Guilherme de Almeida, 1499 – Londrina - PR / R. Tucanos, 38, Parque das Indústrias Leves – Londrina - PR</span>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="mail" class="card-info-icon"></i>
+                            <a href="mailto:coocepeve@gmail.com" class="card-info-link">coocepeve@gmail.com</a>
+                            <button class="copy-button" onclick="copyToClipboard('coocepeve@gmail.com', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                        <div class="card-info">
+                            <i data-lucide="phone" class="card-info-icon"></i>
+                            <span class="card-info-text">3322-1450 / 98454-1885</span>
+                            <button class="copy-button" onclick="copyToClipboard('3322-1450 / 98454-1885', this)">
+                                <i data-lucide="copy" class="copy-icon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    </main>
+    
+    <!-- Seção para o Formulário de Coleta com CEP - ID ADICIONADA: #formulario -->
+    <section class="iframe-section" id="formulario" style="padding-top: 0; padding-bottom: 4rem;">
+        <h2 class="info-title">Solicitação de Coleta Seletiva (Com Busca de CEP)</h2>
+        <p class="header-subtitle" style="max-width: 600px; margin: 0 auto 1rem auto; font-size: 1rem; color: hsl(158, 84%, 12%);">
+            Preencha o formulário abaixo. Ao inserir o CEP, o endereço será preenchido automaticamente, facilitando sua solicitação de coleta.
+        </p>
+
+        <div class="form-card">
+            <!-- Novo Formulário com CEP Lookup -->
+            <form id="contactForm" onsubmit="submitForm(event)">
+                
+                <div class="form-group">
+                    <label for="nome" class="form-label">Nome Completo (Obrigatório)</label>
+                    <input type="text" id="nome_contato" name="nome" class="form-input" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="cep" class="form-label">CEP (Obrigatório - 8 dígitos)</label>
+                    <input type="text" id="cep" name="cep" class="form-input" placeholder="Digite o CEP..." maxlength="8" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="logradouro" class="form-label">Logradouro</label>
+                    <input type="text" id="logradouro" name="logradouro" class="form-input" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label for="bairro" class="form-label">Bairro</label>
+                    <input type="text" id="bairro" name="bairro" class="form-input" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label for="cidade" class="form-label">Cidade</label>
+                    <input type="text" id="cidade" name="cidade" class="form-input" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label for="uf" class="form-label">UF</label>
+                    <input type="text" id="uf" name="uf" class="form-input" readonly>
+                </div>
+                
+                <div class="form-group">
+                    <label for="contato" class="form-label">Telefone / WhatsApp</label>
+                    <input type="text" id="contato" name="contato" class="form-input" placeholder="(XX) XXXXX-XXXX">
+                </div>
+
+                <div class="form-group">
+                    <label for="email" class="form-label">E-mail</label>
+                    <input type="email" id="email_contato" name="email" class="form-input">
+                </div>
+                
+                <div class="form-group">
+                    <label for="mensagem" class="form-label">Detalhes da Solicitação / Mensagem (Obrigatório)</label>
+                    <textarea id="mensagem" name="mensagem" class="form-textarea" rows="4" required></textarea>
+                </div>
+                
+                <button type="submit" id="submitButton" class="form-submit-button">
+                    <span id="buttonText">Enviar Solicitação</span>
+                </button>
+
+                <!-- Reutilizando o div de mensagem de feedback -->
+                <div id="formMessage" class="form-message"></div>
+            </form>
+        </div>
+    </section>
+
+    <div class="additional-info">
+        <h3 class="additional-title" style="text-align: center; color: hsl(158, 57%, 36%); margin-bottom: 1rem;">Informações Adicionais</h3>
+        <div class="legal-info" style="max-width: 1000px; margin: 0 auto 4rem auto; padding: 1rem; border-top: 1px solid hsl(158, 25%, 85%); text-align: center;">
+            <p style="margin-bottom: 0.5rem;"><strong>Lei de Resíduos Sólidos:</strong> <a href="https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2010/lei/l12305.htm" target="_blank" class="card-info-link">12.305/2010 (PNRS)</a></p>
+            <p><strong>Códigos de Posturas:</strong> <a href="https://leismunicipais.com.br/a1/pr/l/londrina/lei-ordinaria/2024/1390/13903/lei-ordinaria-n-13903-2024-institui-o-codigo-de-posturas-do-municipio-de-londrina" target="_blank" class="card-info-link">13903/2024</a> </p>
+            <p><strong>DECRETO:</strong> <a href="https://leismunicipais.com.br/a/pr/l/londrina/decreto/2022/147/1462/decreto-n-1462-2022-regulamenta-no-municipio-de-londrina-a-lei-n-14133-2021-que-estabelece-normas-gerais-de-licitacoes-e-contratos-administrativos" target="_blank" class="card-info-link">1462/2022 </a> </p>
+            <p><strong>Lei Federal :</strong> <a href="https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm" target="_blank" class="card-info-link">14.133/2021</a> </p>
+            <p><strong>Legislação/Competências - Ambiente :</strong> <a href="https://portal.londrina.pr.gov.br/index.php?option=com_content&view=article&id=411" target="_blank" class="card-info-link">LEGISLAÇÃO</a> </p>
+        </div>
+    </div>
+
+    <script>
+        // Inicializa os ícones do Lucide
+        lucide.createIcons();
+        
+        // Função para copiar o texto para a área de transferência
+        function copyToClipboard(text, buttonElement) {
+            const originalButtonContent = buttonElement.innerHTML;
+            
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    buttonElement.innerHTML = '<span style="color: white; font-size: 0.75rem;">Copiado!</span>';
+                    setTimeout(() => {
+                        buttonElement.innerHTML = originalButtonContent;
+                        lucide.createIcons();
+                    }, 2000);
+                }
+            } catch (err) {
+                console.error('Falha ao copiar o texto: ', err);
+            }
+            
+            document.body.removeChild(tempInput);
+        }
+
+        // --- LÓGICA DO FORMULÁRIO COM CEP E ENVIO DE DADOS ---
+        
+        const form = document.getElementById('contactForm');
+        const submitButton = document.getElementById('submitButton');
+        const buttonText = document.getElementById('buttonText');
+        const message = document.getElementById('formMessage');
+
+        const inputCEP = document.getElementById("cep");
+        const logradouroInput = document.getElementById("logradouro");
+        const bairroInput = document.getElementById("bairro");
+        const cidadeInput = document.getElementById("cidade");
+        const ufInput = document.getElementById("uf");
+        
+        // URL do Google Apps Script (Webhook) - **Substitua esta URL pela sua**
+        const FORM_SUBMIT_URL = 'https://script.google.com/macros/s/AKfycbzLGtK6QN9mlgcFBI6T95z184TPSecY3JaFlswCk3RSwmMtBlh9iICb0TUPkDtzZts8/exec'; 
+
+        // 1. Lógica de Validação e Busca de CEP
+        function ehCEP(valor) {
+            return /^[0-9]{8}$/.test(valor.replace(/\D/g, ""));
+        }
+
+        inputCEP.addEventListener("input", async () => {
+            const valor = inputCEP.value.trim();
+            
+            logradouroInput.value = bairroInput.value = cidadeInput.value = ufInput.value = "";
+            
+            if (ehCEP(valor)) {
+                const cepLimpo = valor.replace(/\D/g, "");
+                // Corrigido para usar template literal
+                const url = `https://viacep.com.br/ws/${cepLimpo}/json/`; 
+                
+                try {
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    
+                    if (data.erro) {
+                        message.textContent = 'CEP não encontrado. Por favor, verifique.';
+                        message.classList.add('error');
+                        message.style.display = 'block';
+                        return;
+                    }
+                    
+                    logradouroInput.value = data.logradouro || "";
+                    bairroInput.value = data.bairro || "";
+                    cidadeInput.value = data.localidade || "";
+                    ufInput.value = data.uf || "";
+                    
+                    message.style.display = 'none';
+                    
+                } catch(e){
+                    console.error("Erro ao buscar CEP:", e);
+                    message.textContent = 'Erro de conexão ao buscar CEP. Tente novamente.';
+                    message.classList.add('error');
+                    message.style.display = 'block';
+                }
+            }
+        });
+
+        // 2. Lógica de Submissão do Formulário
+        async function submitForm(event) {
+            event.preventDefault(); 
+
+            message.style.display = 'none';
+            message.classList.remove('success', 'error');
+
+            if (!ehCEP(inputCEP.value)) {
+                message.textContent = 'Por favor, insira um CEP válido com 8 dígitos.';
+                message.classList.add('error');
+                message.style.display = 'block';
+                return;
+            }
+
+            submitButton.disabled = true;
+            buttonText.innerHTML = 'Enviando... <span class="loading-spinner"></span>';
+
+            try {
+                const formData = new FormData(form);
+                
+                const response = await fetch(FORM_SUBMIT_URL, {
+                    method: 'POST',
+                    body: formData, 
+                });
+
+                if (response.status === 0 || response.ok) { 
+                    message.textContent = 'Solicitação enviada com sucesso! Entraremos em contato.';
+                    message.classList.add('success');
+                    form.reset(); 
+                } else {
+                    message.textContent = 'Erro ao enviar. Verifique o URL do Apps Script e a implantação.';
+                    message.classList.add('error');
+                }
+
+            } catch (error) {
+                console.error('Erro de conexão ao tentar enviar:', error);
+                message.textContent = 'Erro de conexão ou script inacessível. Tente novamente.';
+                message.classList.add('error');
+            } finally {
+                submitButton.disabled = false;
+                buttonText.textContent = 'Enviar Solicitação';
+                message.style.display = 'block';
+            }
+        }
+
+
+        // --- LÓGICA DO MAPA COM SUPABASE (SUBSTITUIÇÃO) ---
+        (async()=>{
+            // Atenção: Configure sua URL e Chave Supabase (Anon Key) aqui
+            const SUPABASE_URL="https://wmofpzyrhthvhulghmpe.supabase.co";
+            const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indtb2ZwenlyaHRodmh1bGdobXBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk2MjMxMTQsImV4cCI6MjA3NTE5OTExNH0.Ux0k8sfu9dXX1xwT9X_2HtfVJqcW83SvakqtVzbrBjU";
+            const TABLE="pontos_mapa"; 
+            const supa=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+
+            // Inicializa o mapa Leaflet
+            const map=L.map('map').setView([-23.310, -51.162],12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
+            
+            // Variáveis globais para dados e filtros
+            let allMarkers = []; 
+            let dataPoints = []; 
+            let currentFilter = "Todos"; 
+            
+            // Elementos do DOM
+            const toggleBtn=document.getElementById('toggleBtn');
+            const formView=document.getElementById('formView');
+            const loginView=document.getElementById('loginView');
+            const cadastroView=document.getElementById('cadastroView');
+            const loginBtn=document.getElementById('loginBtn');
+            const logoutBtn=document.getElementById('logoutBtn');
+            const loginMsg=document.getElementById('loginMsg');
+            const saveBtn=document.getElementById('saveBtn');
+            const saveMsg=document.getElementById('saveMsg');
+            const status=document.getElementById('status');
+            const filtrosCtn = document.getElementById('lr-filtros');
+
+            // Catálogo de categorias → cores e ícones
+            const typeColors = {
+                "Reciclagem":   { color:"#2e7d32", icon:"recycle" },
+                "PEV":          { color:"#2196F3", icon:"map-pin" }, 
+                "Lâmpadas":     { color:"#FFEB3B", icon:"lightbulb" },
+                "Óleo":         { color:"#795548", icon:"droplet" }, 
+                "Pneus":        { color:"#673ab7", icon:"circle-dot" },
+                "Medicamentos": { color:"#008080", icon:"pill" } 
+            };
+            
+            const filtrosDef = [
+                {label:"Todos",          key:"Todos",        icon:"map-pin"},
+                {label:"Reciclagem Geral", key:"Reciclagem", icon:"recycle"},
+                {label:"PEV (Voluntário)", key:"PEV",        icon:"map-pin"},
+                {label:"Lâmpadas",       key:"Lâmpadas",     icon:"lightbulb"},
+                {label:"Óleo de Cozinha",key:"Óleo",         icon:"droplet"},
+                {label:"Pneus Inseríveis",key:"Pneus",       icon:"circle-dot"},
+                {label:"Medicamentos/Embalagens", key:"Medicamentos", icon:"pill"}
+            ];
+            
+            // Função que normaliza a categoria (necessária para os ícones e filtros)
+            function normalizeCategoria(p){
+                const raw = (p.categoria || "").toString().toLowerCase();
+                if (raw.includes("pev")) return "PEV";
+                if (raw.includes("lâmpadas")) return "Lâmpadas";
+                if (raw.includes("óleo")) return "Óleo";
+                if (raw.includes("pneus")) return "Pneus";
+                if (raw.includes("medicamentos")) return "Medicamentos";
+                return "Reciclagem";
+            }
+            
+            // Função para criar os ícones customizados (gota + ícone interno)
+            function createIcon(tipo){
+                const cfg = typeColors[tipo] || typeColors["Reciclagem"];
+                // Cor do ícone interno: preta se o fundo for amarelo claro (Lâmpada), senão branca
+                const innerColor = cfg.color === "#FFEB3B" ? "#444" : "#fff"; 
+                let iconHtml = `<i data-lucide="${cfg.icon}" style="color:${innerColor};"></i>`;
+                
+                if (tipo === "PEV") iconHtml = `<span class="pev-text" style="color:${innerColor};">PEV</span>`;
+
+                const html = `<div class="custom-marker-icon">
+                                <div class="marker-pin" style="background:${cfg.color};"></div>
+                                <div class="marker-icon-container">
+                                    ${iconHtml}
+                                </div>
+                              </div>`;
+                // Ajuste no anchor para alinhar o pino
+                return L.divIcon({ className:"custom-marker-icon-wrapper", html, iconSize:[42,42], iconAnchor:[21,42], popupAnchor:[0,-40] });
+            }
+
+            // Constrói os botões de filtro
+            function buildFiltros(){
+                filtrosCtn.innerHTML = "";
+                filtrosDef.forEach(f=>{
+                    const btn = document.createElement('button');
+                    btn.className = "lr-btn" + (f.key===currentFilter? " active": "");
+                    
+                    // Lógica para cor do ícone no botão inativo
+                    let iconColor = typeColors[f.key]?.color || '#333';
+                    if (f.key === 'Lâmpadas' || f.key === 'Medicamentos') {
+                        iconColor = '#444'; 
+                    } else if (f.key === 'Todos') {
+                        iconColor = '#333';
+                    }
+
+                    let iconHtml;
+                    if (f.key === 'PEV') {
+                         iconHtml = `<span style="font-size: 12px; font-weight: bold; color: ${iconColor};">PEV</span>`;
+                    } else {
+                         iconHtml = `<i data-lucide="${f.icon}" style="color: ${iconColor};"></i>`;
+                    }
+
+
+                    btn.innerHTML = `${iconHtml} <span>${f.label}</span>`;
+                    btn.onclick = ()=>{ 
+                        currentFilter = f.key; 
+                        [...filtrosCtn.children].forEach(b=>{
+                            b.classList.remove('active');
+                            // Reseta a cor do ícone no botão inativo
+                            const btnKey = b.getAttribute('data-filter');
+                            const iconElement = b.querySelector('i, span');
+                            let defaultColor = typeColors[btnKey]?.color || '#333';
+                            if (btnKey === 'Lâmpadas' || btnKey === 'Medicamentos') {
+                                defaultColor = '#444'; 
+                            } else if (btnKey === 'Todos') {
+                                defaultColor = '#333';
+                            }
+                            if (iconElement) iconElement.style.color = defaultColor;
+                        }); 
+                        btn.classList.add('active'); 
+                        
+                        // Define cor do ícone no botão ativo (branco para a maioria)
+                        const iconElement = btn.querySelector('i, span');
+                        let activeColor = 'white';
+                        if (f.key === 'Lâmpadas' || f.key === 'Medicamentos') {
+                            activeColor = '#444'; // Exceção para cores claras
+                        } else if (f.key === 'Todos') {
+                            activeColor = '#333';
+                        }
+                        if (iconElement) iconElement.style.color = activeColor;
+
+
+                        applyFilter(); 
+                    };
+                    btn.setAttribute('data-filter', f.key);
+                    filtrosCtn.appendChild(btn);
+                });
+                if (window.lucide) window.lucide.createIcons();
+            }
+            
+            // Aplica o filtro de marcador E ajusta o zoom
+            function applyFilter(){
+                allMarkers.forEach(m=>map.removeLayer(m));
+                allMarkers = [];
+                
+                let count = 0;
+                const activeMarkers = []; // Array para armazenar apenas os marcadores visíveis
+                
+                dataPoints.forEach(p=>{
+                    const lat = parseFloat(p.latitude);
+                    const lng = parseFloat(p.longitude);
+                    const tipo = normalizeCategoria(p);
+                    
+                    if (isNaN(lat) || isNaN(lng)) {
+                        console.warn(`Ponto ignorado devido a coordenadas inválidas: ${p.nome}.`);
+                        return;
+                    }
+
+                    if (currentFilter==="Todos" || tipo===currentFilter){
+                        const m=L.marker([lat,lng], { icon: createIcon(tipo) }).addTo(map);
+                        const link = p.link ? `<br><a href="${p.link}" target="_blank" style="color: ${typeColors[tipo].color};">Mais Detalhes / Link</a>` : "";
+                        const desc = p.descricao || p.descrição || "";
+                        
+                        m.bindPopup(`<b>${p.nome||'Sem nome'}</b><br>Categoria: ${tipo}${link}<br><small>${desc}</small>`);
+                        allMarkers.push(m);
+                        activeMarkers.push(m); // Adiciona ao grupo de marcadores ativos
+                        count++;
+                    }
+                });
+
+                // NOVO CÓDIGO PARA ZOOM DINÂMICO
+                if (activeMarkers.length > 0) {
+                    const featureGroup = new L.featureGroup(activeMarkers);
+                    map.fitBounds(featureGroup.getBounds(), {
+                        padding: [50, 50], // Adiciona margem de 50px
+                        maxZoom: 14        // Zoom máximo (não entra muito perto)
+                    });
+                } else {
+                    // Se não houver marcadores, retorna para a vista padrão de Londrina
+                    map.setView([-23.310, -51.162], 12);
+                }
+                // FIM DO NOVO CÓDIGO
+
+                status.textContent=`Exibindo ${count} ponto(s) cadastrados. Filtro: ${currentFilter}`;
+                if (window.lucide) window.lucide.createIcons();
+            }
+
+            // Listener de mudança de estado de autenticação
+            supa.auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_IN') {
+                    showCadastro();
+                } else {
+                    showLogin();
+                }
+            });
+
+            // Mostrar/Ocultar painel
+            toggleBtn.onclick=()=>{
+                formView.classList.toggle('hidden');
+                if (!formView.classList.contains('hidden') && window.lucide) window.lucide.createIcons();
+            };
+
+            // Login
+            loginBtn.onclick=async()=>{
+                loginMsg.textContent="Autenticando...";
+                loginMsg.className="msg";
+                const email=document.getElementById('email').value.trim();
+                const password=document.getElementById('password').value.trim();
+                
+                if (!email || !password) {
+                    loginMsg.textContent = "Por favor, preencha e-mail e senha.";
+                    loginMsg.className = "msg err";
+                    return;
+                }
+
+                const {data,error}=await supa.auth.signInWithPassword({email,password});
+                
+                if(error){
+                    console.error("Login Error:", error);
+                    loginMsg.textContent="Erro no Login. Verifique e-mail/senha ou RLS de Auth.";
+                    loginMsg.className="msg err";
+                    return;
+                }
+                
+                loginMsg.textContent="Bem-vindo(a)!";
+                loginMsg.className="msg ok";
+            };
+
+            logoutBtn.onclick=async()=>{
+                const { error } = await supa.auth.signOut();
+                if (error) {
+                    console.error("Logout Error:", error);
+                }
+            };
+
+            function showCadastro(){
+                loginView.classList.add('hidden');
+                cadastroView.classList.remove('hidden');
+                if (window.lucide) window.lucide.createIcons();
+            }
+            function showLogin(){
+                loginView.classList.remove('hidden');
+                cadastroView.classList.add('hidden');
+                loginMsg.textContent = "";
+            }
+
+            // Mapa click → preenche coordenadas
+            let tempMarker;
+            map.on('click',e=>{
+                const {lat,lng}=e.latlng;
+                document.getElementById('lat').value=lat.toFixed(6);
+                document.getElementById('lng').value=lng.toFixed(6);
+                
+                if(tempMarker)tempMarker.remove();
+                // Marcador temporário 
+                tempMarker=L.marker([lat,lng], { 
+                    opacity: 0.7, 
+                    icon: L.icon({
+                        iconUrl: 'https://unpkg.com/leaflet/dist/images/marker-icon.png',
+                        iconRetinaUrl: 'https://unpkg.com/leaflet/dist/images/marker-icon-2x.png',
+                        shadowUrl: 'https://unpkg.com/leaflet/dist/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map).bindPopup("Coordenada selecionada para novo ponto").openPopup();
+            });
+
+            // Função carregar dados brutos (load) e iniciar a aplicação
+            async function load(){
+                status.textContent = "Atualizando mapa...";
+                status.className = "msg";
+                
+                const {data,error}=await supa.from(TABLE).select('id,nome,categoria,icone,latitude,longitude,link,descricao').order('id',{ascending:true});
+                
+                if(error){
+                    console.error("Supabase Load Error:", error);
+                    status.textContent="Erro ao carregar dados do mapa. Verifique a conexão com Supabase e as Políticas RLS.";
+                    status.className = "msg err";
+                    // Tenta criar os filtros mesmo sem dados
+                    dataPoints = [];
+                } else {
+                    dataPoints = data;
+                }
+                
+                buildFiltros();
+                applyFilter();
+            }
+            // Chama a função de carregamento quando o script inicia
+            load();
+
+            // Salvar novo ponto
+            saveBtn.onclick=async()=>{
+                saveMsg.textContent="Salvando...";
+                saveMsg.className="msg";
+                
+                const p={
+                    nome:document.getElementById('nome').value.trim(),
+                    categoria:document.getElementById('categoria').value,
+                    descricao:document.getElementById('descricao').value.trim(),
+                    link:document.getElementById('link').value.trim(),
+                    latitude:parseFloat(document.getElementById('lat').value),
+                    longitude:parseFloat(document.getElementById('lng').value)
+                };
+                
+                if(!p.nome||isNaN(p.latitude)||isNaN(p.longitude)){
+                    saveMsg.textContent="Erro: Preencha o nome e clique no mapa para selecionar as coordenadas.";
+                    saveMsg.className="msg err";
+                    return;
+                }
+                
+                const { data: { user } } = await supa.auth.getUser();
+                if (!user) {
+                    saveMsg.textContent="Erro: Você deve estar logado para salvar um ponto.";
+                    saveMsg.className="msg err";
+                    return;
+                }
+
+                const {error}=await supa.from(TABLE).insert(p);
+                
+                if(error){
+                    console.error("Insert Error:", error);
+                    saveMsg.textContent="Erro: Falha ao salvar. Verifique sua política RLS de INSERT.";
+                    saveMsg.className="msg err";
+                    return;
+                }
+                
+                saveMsg.textContent="Ponto salvo com sucesso! Recarregando mapa...";
+                saveMsg.className="msg ok";
+                load(); // Recarrega os dados e atualiza o mapa
+                
+                // Limpa o formulário após o sucesso
+                document.getElementById('nome').value = '';
+                document.getElementById('link').value = '';
+                document.getElementById('descricao').value = '';
+                document.getElementById('lat').value = '';
+                document.getElementById('lng').value = '';
+                if(tempMarker) tempMarker.remove();
+            };
+        })();
+
+        // Força a criação dos ícones Lucide no carregamento da página
+        window.addEventListener('load', () => {
+             lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
